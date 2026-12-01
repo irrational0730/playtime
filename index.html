@@ -1,0 +1,250 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>TRPG 플레이타임 측정기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* VOICE everyday tool
+   IDEA a Chrome window: each log file is a tab, the omnibox holds the session-gap setting
+   PICTURE a clock-of-the-night timeline: every session as a bar on a 12:00→12:00 axis, coloured per file
+   COLOUR Chrome frame grey, white page, Google blue/red/yellow/green as file colours; Chrome dark at night
+   TYPE Roboto + Noto Sans KR
+   LAYOUT frame on top, total + drop zone side by side, timeline full width, per-file tables below; phone stacks */
+:root{--frame:#dee1e6;--tab:#fff;--tabh:#eef0f3;--bg:#fff;--page:#fff;--ink:#202124;--ink2:#5f6368;--line:#dadce0;--soft:#f1f3f4;--omni:#f1f3f4;--blue:#1a73e8;--bluebg:#e8f0fe;--red:#d93025;--yel:#f9ab00;--grn:#188038;--pur:#9334e6;--cyan:#007b83}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--frame:#202124;--tab:#35363a;--tabh:#2b2c2f;--bg:#35363a;--page:#202124;--ink:#e8eaed;--ink2:#9aa0a6;--line:#3c4043;--soft:#2b2c2f;--omni:#202124;--blue:#8ab4f8;--bluebg:#28344a;--red:#f28b82;--yel:#fdd663;--grn:#81c995;--pur:#c58af9;--cyan:#78d9ec;color-scheme:dark}}
+:root[data-theme=dark]{--frame:#202124;--tab:#35363a;--tabh:#2b2c2f;--bg:#35363a;--page:#202124;--ink:#e8eaed;--ink2:#9aa0a6;--line:#3c4043;--soft:#2b2c2f;--omni:#202124;--blue:#8ab4f8;--bluebg:#28344a;--red:#f28b82;--yel:#fdd663;--grn:#81c995;--pur:#c58af9;--cyan:#78d9ec;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--frame);color:var(--ink);font:16px/1.55 Roboto,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--frame);z-index:9}
+.gut{padding-left:max(2vw,12px,env(safe-area-inset-left,0px));padding-right:max(2vw,12px,env(safe-area-inset-right,0px))}
+.strip::-webkit-scrollbar{display:none}
+.strip{display:flex;align-items:flex-end;gap:2px;padding-top:calc(8px + env(safe-area-inset-top,0px));overflow-x:auto;scrollbar-width:none}
+.tab{flex:0 1 220px;display:flex;align-items:center;gap:8px;height:36px;padding:0 8px 0 12px;border-radius:10px 10px 0 0;background:transparent;border:0;color:var(--ink);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;min-width:90px}
+.tab:hover{background:var(--tabh)}
+.tab.on{background:var(--tab)}
+.tab .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.tab .nm{overflow:hidden;text-overflow:ellipsis;flex:1;text-align:left}
+.tab .x{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:14px;color:var(--ink2);flex:none}
+.tab .x:hover{background:var(--line);color:var(--ink)}
+.plus{width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:var(--ink);font-size:20px;cursor:pointer;margin:0 0 2px 4px;flex:none}
+.plus:hover{background:var(--tabh)}
+.bar{background:var(--tab);display:flex;align-items:center;gap:10px;padding-block:6px;flex-wrap:wrap}
+.omni{flex:1 1 260px;display:flex;align-items:center;gap:10px;height:36px;border-radius:18px;background:var(--omni);padding:0 16px;font-size:14px;color:var(--ink2)}
+.omni b{color:var(--ink);font-weight:400}
+.gap{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2)}
+select{font:inherit;font-size:14px;color:var(--ink);background:var(--omni);border:1px solid var(--line);border-radius:18px;height:36px;padding:0 12px}
+main{background:var(--page);min-height:calc(100vh - 92px);min-height:calc(100svh - 92px);padding-block:28px 56px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0 0 4px;font-weight:500}
+.sub{color:var(--ink2);margin:0 0 22px;font-size:15px}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+@media(max-width:720px){.top{grid-template-columns:minmax(0,1fr)}}
+.card{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--bg)}
+.total{font-size:clamp(40px,7vw,64px);line-height:1.05;letter-spacing:-.02em;font-weight:500;color:var(--blue);margin:4px 0 14px;white-space:nowrap}
+.lbl{font-size:14px;color:var(--ink2);margin:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:10px}
+.stat{background:var(--soft);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:20px;font-weight:500;white-space:nowrap}
+.stat span{font-size:13px;color:var(--ink2)}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;border:2px dashed var(--line);border-radius:12px;padding:20px;cursor:pointer;transition:background .15s,border-color .15s;min-height:200px}
+.drop:hover,.drop.over{border-color:var(--blue);background:var(--bluebg)}
+.drop svg{width:44px;height:44px}
+.drop strong{font-weight:500;font-size:17px}
+.drop p{margin:0;font-size:14px;color:var(--ink2)}
+.btn{font:inherit;font-size:14px;font-weight:500;height:36px;padding:0 18px;border-radius:18px;border:0;background:var(--blue);color:var(--page);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--blue);border:1px solid var(--line)}
+.btn:hover{filter:brightness(1.08)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.note{font-size:13px;color:var(--ink2);margin:10px 0 0}
+h2{font-size:20px;font-weight:500;margin:32px 0 12px;letter-spacing:-.01em}
+.tl{border:1px solid var(--line);border-radius:12px;padding:12px 16px 16px;background:var(--bg)}
+.row{display:grid;grid-template-columns:86px minmax(0,1fr) 78px;align-items:center;gap:10px;height:30px}
+.row .d{font-size:13px;color:var(--ink2);white-space:nowrap}
+.row .v{font-size:13px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.track{position:relative;height:16px;background:var(--soft);border-radius:8px}
+.track i{position:absolute;top:0;bottom:0;border-radius:8px;min-width:6px}
+.axis{display:grid;grid-template-columns:86px minmax(0,1fr) 78px;gap:10px;margin-bottom:6px}
+.ticks{position:relative;height:18px;font-size:12px;color:var(--ink2)}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+.grid{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+@media(max-width:520px){.row,.axis{grid-template-columns:64px minmax(0,1fr) 62px;gap:6px}.ticks .odd{display:none}}
+.files{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.fh{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.fh .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.fh h3{margin:0;font-size:16px;font-weight:500;overflow-wrap:anywhere}
+.fsub{font-size:13px;color:var(--ink2);margin:0 0 10px;overflow-wrap:anywhere}
+.ftot{font-size:28px;font-weight:500;letter-spacing:-.01em;margin:0 0 10px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:500;color:var(--ink2);font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+td:last-child,th:last-child{text-align:right}
+tr.best td{font-weight:700}
+.err{border-color:var(--red)}
+.err p{color:var(--red);font-size:14px;margin:6px 0 0}
+.vh{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;z-index:2}
+.drop{position:relative}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--page);padding:10px 18px;border-radius:8px;font-size:14px}
+</style>
+
+<div class="strip gut" id="strip"></div>
+<div class="bar gut">
+  <label class="gap" for="gapSel">세션 구분
+    <select id="gapSel"><option value="15">15분 공백</option><option value="30" selected>30분 공백</option><option value="60">1시간 공백</option><option value="120">2시간 공백</option></select>
+  </label>
+</div>
+
+<main class="gut"><div class="wrap">
+  <h1>TRPG 플레이타임 측정기</h1>
+  <p class="sub">코코포리아 로그(.html)를 넣으면 메시지 시간으로 세션을 나눠 실제 플레이타임을 계산해요.</p>
+
+  <div class="top">
+    <div class="card">
+      <p class="lbl" id="totLbl">전체 플레이타임</p>
+      <div class="total" id="total">0분</div>
+      <div class="stats" id="stats"></div>
+      <div class="btns"><button class="btn" id="copyBtn" type="button">요약 복사</button><button class="btn ghost" id="clearBtn" type="button">모두 지우기</button></div>
+    </div>
+    <div class="drop" id="drop">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" style="fill:var(--bluebg)"/><path d="M24 33V16m-7 7 7-7 7 7" style="fill:none;stroke:var(--blue)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <strong>로그 파일을 끌어다 놓기</strong>
+      <p>또는 눌러서 선택 · 여러 개 한 번에 가능</p>
+      <p>로그 출력할 때 <b>시간 표시</b>를 켜야 측정돼요</p>
+      <input id="fileIn" class="vh" type="file" multiple aria-label="로그 파일 선택">
+    </div>
+  </div>
+
+  <h2 id="tlTitle">언제 플레이했나</h2>
+  <div class="tl" id="tl"></div>
+
+  <h2>파일별 세션</h2>
+  <div class="files" id="files"></div>
+</div></main>
+
+<script>
+(function(){
+"use strict";
+const COLORS=['--blue','--red','--yel','--grn','--pur','--cyan'];
+const DOW='일월화수목금토';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let files=[],active='all',seq=0;
+
+const fmt=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?(r?`${h}시간 ${r}분`:`${h}시간`):`${r}분`};
+const p2=n=>String(n).padStart(2,'0');
+const hm=d=>`${p2(d.getHours())}:${p2(d.getMinutes())}`;
+const md=d=>`${p2(d.getMonth()+1)}/${p2(d.getDate())} (${DOW[d.getDay()]})`;
+
+function parseTimes(raw){
+  const out=[];let m;
+  const ko=/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(오전|오후)\s*(\d{1,2}):(\d{2})(?::(\d{2}))?/g;
+  while((m=ko.exec(raw))){let h=+m[5]%12+(m[4]==='오후'?12:0);out.push(new Date(+m[1],m[2]-1,+m[3],h,+m[6],+(m[7]||0)))}
+  if(!out.length){
+    const iso=/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/g;
+    while((m=iso.exec(raw)))out.push(new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)));
+  }
+  if(!out.length){
+    const en=/(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)/gi;
+    while((m=en.exec(raw))){let h=+m[4]%12+(m[7].toUpperCase()==='PM'?12:0);out.push(new Date(+m[3],m[1]-1,+m[2],h,+m[5],+(m[6]||0)))}
+  }
+  return out.sort((a,b)=>a-b);
+}
+function epName(raw){
+  const t=raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,'').replace(/<[^>]+>/g,'\n');
+  const m=t.match(/EP\s*\d+\.?[^\n]{0,40}/i);return m?m[0].trim():'';
+}
+function sessions(ts,gap){
+  if(!ts.length)return[];
+  const ss=[{s:ts[0],e:ts[0],n:1}];
+  for(let i=1;i<ts.length;i++){const c=ss[ss.length-1];if(ts[i]-c.e>gap*60000)ss.push({s:ts[i],e:ts[i],n:1});else{c.e=ts[i];c.n++}}
+  return ss.map(x=>({...x,min:(x.e-x.s)/60000}));
+}
+
+function readText(f){
+  const viaReader=()=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result||''));r.onerror=()=>no(r.error);r.readAsText(f,'utf-8')});
+  return (f.text?f.text():Promise.reject()).catch(viaReader);
+}
+async function addFiles(list){
+  list=list.filter(f=>!/\.(png|jpe?g|gif|webp|heic|pdf|zip|mp[34]|mov)$/i.test(f.name));
+  if(!list.length){toast('.html 로그 파일을 넣어 주세요');return}
+  for(const f of list){
+    const name=f.name.replace(/\.(html?|txt)$/i,'');
+    let raw='',err='';
+    try{raw=await readText(f)}catch(e){err=(e&&e.name)||'읽기 실패'}
+    const ts=raw?parseTimes(raw):[];
+    files.push({id:++seq,name,ep:raw?epName(raw):'',msgs:ts.length,ts,len:raw.length,err});
+  }
+  render();
+}
+
+function compute(){
+  const gap=+$('gapSel').value;
+  return files.map((f,i)=>{const ss=sessions(f.ts,gap);return{...f,color:`var(${COLORS[i%COLORS.length]})`,ss,tot:ss.reduce((a,x)=>a+x.min,0)}});
+}
+
+function render(){
+  const all=compute();
+  const shown=active==='all'?all:all.filter(f=>f.id===active);
+  // tabs
+  $('strip').innerHTML=`<button class="tab ${active==='all'?'on':''}" data-t="all" type="button"><span class="dot" style="background:var(--ink2)"></span><span class="nm">전체</span></button>`+
+    all.map(f=>`<button class="tab ${active===f.id?'on':''}" data-t="${f.id}" type="button" title="${esc(f.name)}"><span class="dot" style="background:${f.color}"></span><span class="nm">${esc(f.ep||f.name)}</span><span class="x" data-x="${f.id}" role="button" aria-label="닫기">×</span></button>`).join('')+
+    `<button class="plus" id="plusBtn" type="button" aria-label="파일 추가">+</button>`;
+  // totals
+  const ok=shown.filter(f=>f.ss.length);
+  const tot=ok.reduce((a,f)=>a+f.tot,0),nS=ok.reduce((a,f)=>a+f.ss.length,0),nM=ok.reduce((a,f)=>a+f.msgs,0);
+  const longest=Math.max(0,...ok.flatMap(f=>f.ss.map(s=>s.min)));
+  $('totLbl').textContent=active==='all'?'전체 플레이타임':((shown[0]&&(shown[0].ep||shown[0].name))+' 플레이타임');
+  $('total').textContent=fmt(tot);
+  $('stats').innerHTML=[[nS+'회','세션'],[fmt(nS?tot/nS:0),'평균 세션'],[fmt(longest),'최장 세션'],[nM.toLocaleString()+'개','메시지']].map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+  // timeline: axis 12:00 → next 12:00
+  const rows=ok.flatMap(f=>f.ss.map(s=>({f,s}))).sort((a,b)=>a.s.s-b.s.s);
+  const pos=d=>{let h=d.getHours()+d.getMinutes()/60;if(h<12)h+=24;return(h-12)/24*100};
+  const tk=[12,15,18,21,24,27,30,33,36];
+  const gridL=tk.map(h=>`<span class="grid" style="left:${(h-12)/24*100}%"></span>`).join('');
+  $('tl').innerHTML=rows.length?`<div class="axis"><span></span><div class="ticks">${tk.map((h,i)=>`<span class="${i%2?'odd':''}" style="left:${(h-12)/24*100}%">${p2(h%24)}시</span>`).join('')}</div><span></span></div>`+
+    rows.map(({f,s})=>{let a=pos(s.s),w=s.min/1440*100;if(a+w>100)w=100-a;return`<div class="row"><span class="d">${md(s.s)}</span><div class="track">${gridL}<i style="left:${a}%;width:${w}%;background:${f.color}" title="${esc(f.ep||f.name)} ${hm(s.s)}–${hm(s.e)}"></i></div><span class="v">${fmt(s.min)}</span></div>`}).join('')
+    :`<p class="lbl">측정된 세션이 없어요. 로그 파일을 넣어 주세요.</p>`;
+  // per-file
+  $('files').innerHTML=shown.map(f=>{
+    if(!f.ss.length)return`<div class="card err"><div class="fh"><span class="dot" style="background:${f.color}"></span><h3>${esc(f.ep||f.name)}</h3></div><p class="fsub">${esc(f.name)}</p><p>${f.err?`파일을 읽지 못했어요 (${esc(f.err)}). 파일 앱에서 '다운로드됨' 상태인지 확인하고 다시 넣어 주세요.`:!f.len?'파일이 비어 있어요.':`파일은 읽었지만(${f.len.toLocaleString()}자) 시간 기록을 찾지 못했어요. 코코포리아에서 로그 출력할 때 시간 표시 옵션을 켜고 다시 받아 주세요.`}</p></div>`;
+    const mx=Math.max(...f.ss.map(s=>s.min));
+    return`<div class="card"><div class="fh"><span class="dot" style="background:${f.color}"></span><h3>${esc(f.ep||f.name)}</h3></div><p class="fsub">${esc(f.name)} · 메시지 ${f.msgs.toLocaleString()}개</p><div class="ftot">${fmt(f.tot)}</div>
+    <div class="scroll"><table><thead><tr><th>#</th><th>날짜</th><th>시간</th><th>길이</th></tr></thead><tbody>${f.ss.map((s,i)=>`<tr class="${s.min===mx?'best':''}"><td>${i+1}</td><td>${md(s.s)}</td><td>${hm(s.s)}–${hm(s.e)}</td><td>${fmt(s.min)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  }).join('');
+}
+
+function summary(){
+  const all=compute().filter(f=>f.ss.length&&(active==='all'||f.id===active));
+  const lines=all.map(f=>`${f.ep||f.name}: ${fmt(f.tot)} (${f.ss.length}회)`);
+  const tot=all.reduce((a,f)=>a+f.tot,0);
+  return lines.join('\n')+(all.length>1?`\n합계: ${fmt(tot)}`:'');
+}
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),1800)}
+
+$('strip').addEventListener('click',e=>{
+  const x=e.target.closest('[data-x]');
+  if(x){const id=+x.dataset.x;files=files.filter(f=>f.id!==id);if(active===id)active='all';render();return}
+  if(e.target.closest('#plusBtn')){$('fileIn').click();return}
+  const t=e.target.closest('[data-t]');if(t){active=t.dataset.t==='all'?'all':+t.dataset.t;render()}
+});
+let busy=false;
+const onPick=async e=>{const inp=e.target;const l=Array.from(inp.files||[]);if(!l.length||busy)return;busy=true;toast(l.length+'개 파일 읽는 중…');try{await addFiles(l)}catch(err){toast('오류: '+((err&&err.message)||err))}finally{busy=false;inp.value=''}};
+$('fileIn').addEventListener('change',onPick);$('fileIn').addEventListener('input',onPick);
+window.addEventListener('error',ev=>toast('오류: '+ev.message));window.addEventListener('unhandledrejection',ev=>toast('오류: '+((ev.reason&&ev.reason.message)||ev.reason)));
+const drop=$('drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>{const l=[...e.dataTransfer.files];if(l.length)addFiles(l)});
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{if(!drop.contains(e.target)){e.preventDefault();const l=[...e.dataTransfer.files];if(l.length)addFiles(l)}});
+$('gapSel').addEventListener('change',render);
+$('clearBtn').addEventListener('click',()=>{files=[];active='all';render()});
+$('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(summary());toast('요약을 복사했어요')}catch(_){toast('복사가 막혀 있어요')}});
+
+render();
+})();
+</script>
+
+</body></html>
